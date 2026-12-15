@@ -509,12 +509,12 @@ if (str_starts_with($path, '/intern') && !str_starts_with($path, '/intern/shop')
     ]);"""
     s = once(s, old_verify, new_verify, "only show success after DB commit")
     s = once(s,
-        `      if ($order['payment_status'] !== 'paid') {
+        """      if ($order['payment_status'] !== 'paid') {
         q("UPDATE shop_orders SET payment_status = 'failed', updated_at = NOW() WHERE id = ?", [$orderId]);
-      }`,
-        `      if ($order['payment_status'] !== 'paid') {
+      }""",
+        """      if ($order['payment_status'] !== 'paid') {
         shop_order_mark_payment_failed($orderId);
-      }`,
+      }""",
         "release coupon reservation on cancelled callback")
 
     admin_routes = """    if ($path === '/intern/shop/coupons' && in_array($method, ['GET', 'POST'], true)) {
