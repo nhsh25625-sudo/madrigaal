@@ -74,6 +74,14 @@ def normalize_paths():
         if "httpdocs" in s:
             p.write_text(s.replace("httpdocs", "public"), encoding="utf-8", newline="\n")
 
+def patch_config_example():
+    rel = "app/config.example.php"
+    s = read(rel)
+    s = once(s, "'db_name' => 'bandregie',", "'db_name' => 'madrigaal',", "database name default")
+    s = once(s, "'db_user' => 'bandregie',", "'db_user' => 'madrigaal',", "database user default")
+    s = s.replace("The band's time zone.", "The store's time zone.")
+    write(rel, s)
+
 def patch_zarinpal():
     rel = "app/zarinpal.php"
     s = read(rel)
@@ -555,6 +563,14 @@ if (str_starts_with($path, '/intern') && !str_starts_with($path, '/intern/shop')
 def patch_views():
     rel = "app/views/_header.php"
     s = read(rel)
+    notification = """    <?php if ($user): ?>
+      <?php $unread = notifications_unread_count((int) $user['id']); ?>
+      <a class="notif-bell <?= $unread > 0 ? 'has-unread' : '' ?>" href="/notifications"
+         aria-label="<?= e(t('notifications')) ?>" title="<?= e(t('notifications')) ?>">
+        🔔<?php if ($unread > 0): ?><span class="notif-count"><?= e(fa_digits((string) $unread)) ?></span><?php endif; ?>
+      </a>
+    <?php endif; ?>"""
+    s = once(s, notification, "", "remove band notification bell")
     start = s.find("  <nav>")
     end = s.find("  </nav>", start)
     if start < 0 or end < 0:
@@ -900,6 +916,7 @@ def package():
 def main():
     extract()
     normalize_paths()
+    patch_config_example()
     patch_zarinpal()
     patch_schema()
     patch_shop()
