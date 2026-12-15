@@ -769,6 +769,11 @@ def write_deployment():
     index index.php;
     client_max_body_size 32m;
 
+    # Private uploads and generated thumbnails are served through PHP, not from disk under public/.
+    location ^~ /uploads/ { try_files $uri /index.php?$query_string; }
+    location ^~ /thumb/ { try_files $uri /index.php?$query_string; }
+    location ^~ /appicon/ { try_files $uri /index.php?$query_string; }
+
     location / {
         try_files $uri $uri/ /index.php?$query_string;
     }
