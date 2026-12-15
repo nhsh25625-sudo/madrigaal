@@ -203,7 +203,7 @@ def patch_schema():
 """
     s = once(s, '  "CREATE TABLE IF NOT EXISTS shop_order_items (', coupon_ddl + '  "CREATE TABLE IF NOT EXISTS shop_order_items (', "coupon DDL")
     migration = """// Coupon and gateway snapshot columns for databases created by earlier releases.
-$db->exec('CREATE TABLE IF NOT EXISTS shop_coupons (
+$db->exec("CREATE TABLE IF NOT EXISTS shop_coupons (
   id INT AUTO_INCREMENT PRIMARY KEY,
   code VARCHAR(50) NOT NULL,
   description VARCHAR(255) NOT NULL DEFAULT '',
@@ -220,7 +220,7 @@ $db->exec('CREATE TABLE IF NOT EXISTS shop_coupons (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uniq_shop_coupon_code (code),
   INDEX idx_shop_coupon_active (active, expires_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 foreach ([
   'discount_cents' => 'INT NOT NULL DEFAULT 0 AFTER subtotal_cents',
   'coupon_code' => "VARCHAR(50) NOT NULL DEFAULT '' AFTER discount_cents",
