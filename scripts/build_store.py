@@ -388,6 +388,31 @@ function shop_cart_totals(?array $zeilen = null): array {
     shop_order_event_add($orderId, 'pending', 'سفارش ثبت شد و در انتظار پرداخت است.', (int) $user['id'], true);""",
         "reserve coupon use")
     s = s.replace("return '/assets/shop/tshirt.svg';", "return '/assets/shop/music.svg';")
+    s += """
+
+/** Release a reserved coupon use exactly once when its order is cancelled. */
+function shop_order_mark_payment_failed(int $orderId): bool {
+  $db = $GLOBALS['db'];
+  try {
+    $db->beginTransaction();
+    $order = row('SELECT payment_status, coupon_code FROM shop_orders WHERE id = ? FOR UPDATE', [$orderId]);
+    if (!$order) { $db->rollBack(); return false; }
+    if (!in_array((string) $order['payment_status'], ['paid', 'failed'], true)) {
+      q("UPDATE shop_orders SET payment_status = 'failed', updated_at = NOW() WHERE id = ?", [$orderId]);
+      $couponCode = trim((string) ($order['coupon_code'] ?? ''));
+      if ($couponCode !== '') {
+        q('UPDATE shop_coupons SET used_count = GREATEST(0, used_count - 1) WHERE code = ?', [$couponCode]);
+      }
+    }
+    $db->commit();
+    return true;
+  } catch (Throwable $e) {
+    if ($db->inTransaction()) $db->rollBack();
+    error_log('Shop: failed payment could not release coupon reservation: ' . $e->getMessage());
+    return false;
+  }
+}
+"""
     write(rel, s)
 
 def patch_routes():
@@ -483,6 +508,14 @@ if (str_starts_with($path, '/intern') && !str_starts_with($path, '/intern/shop')
       'order' => $order, 'ok' => false, 'message' => (string) ($check['message'] ?? t('shop_payment_failed')),
     ]);"""
     s = once(s, old_verify, new_verify, "only show success after DB commit")
+    s = once(s,
+        `      if ($order['payment_status'] !== 'paid') {
+        q("UPDATE shop_orders SET payment_status = 'failed', updated_at = NOW() WHERE id = ?", [$orderId]);
+      }`,
+        `      if ($order['payment_status'] !== 'paid') {
+        shop_order_mark_payment_failed($orderId);
+      }`,
+        "release coupon reservation on cancelled callback")
 
     admin_routes = """    if ($path === '/intern/shop/coupons' && in_array($method, ['GET', 'POST'], true)) {
       require_admin();
@@ -904,6 +937,10 @@ def validate():
         stop("Sandbox Zarinpal URL missing.")
     if "function shop_coupon_apply_code" not in read("app/shop.php"):
         stop("Coupon logic missing.")
+    if "function shop_order_mark_payment_failed" not in read("app/shop.php"):
+        stop("Coupon reservation release is missing.")
+    if "shop_order_mark_payment_failed($orderId)" not in pay:
+        stop("Cancelled-payment coupon release is missing.")
 
 def package():
     OUT.parent.mkdir(parents=True, exist_ok=True)
