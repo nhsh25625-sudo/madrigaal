@@ -1,0 +1,48 @@
+name: Build Madrigaal music store ZIP
+
+on:
+  push:
+    branches:
+      - assistant/madrigaal-store-export
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source archive
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up PHP syntax checker
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: curl, mbstring, pdo_mysql, gd, fileinfo
+          coverage: none
+
+      - name: Build restructured store
+        run: python scripts/build_store.py
+
+      - name: Check PHP syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            php -l "$file" >/dev/null
+          done < <(find build/madrigaal -type f -name '*.php' -print0)
+          echo "All PHP files passed syntax checks."
+
+      - name: Upload final ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: madrigaal-music-store
+          path: dist/madrigaal-music-store.zip
+          if-no-files-found: error
+          retention-days: 7
